@@ -18,6 +18,7 @@ public class FallonDLC implements ClientModInitializer {
     public void onInitializeClient() {
       ModuleRegistry.init();
       ModuleTickHandler.init();
+      ModuleKeybindHandler.init();
       ClickGuiManager.init();
 
         LOGGER.info("FallonDLC successfully initialized!");
