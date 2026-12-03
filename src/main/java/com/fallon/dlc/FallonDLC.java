@@ -1,5 +1,6 @@
 package com.fallon.dlc;
 
+import com.fallon.dlc.hud.HudManager;
 import com.fallon.dlc.module.ModuleKeybindHandler;
 import com.fallon.dlc.module.ModuleTickHandler;
 import com.fallon.dlc.module.ModuleRegistry;
@@ -20,7 +21,8 @@ public class FallonDLC implements ClientModInitializer {
       ModuleTickHandler.init();
       ModuleKeybindHandler.init();
       ClickGuiManager.init();
-
+      HudManager.init();
+       
         LOGGER.info("FallonDLC successfully initialized!");
     }
 }
