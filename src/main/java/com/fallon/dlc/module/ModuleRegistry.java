@@ -1,0 +1,17 @@
+package com.fallon.dlc.module;
+
+public final class ModuleRegistry {
+
+    public static final ModuleManager MANAGER = new ModuleManager();
+
+    private ModuleRegistry() {
+    }
+
+    public static void init() {
+        MANAGER.register(new Module("Sprint", Category.MOVEMENT));
+        MANAGER.register(new Module("FullBright", Category.RENDER));
+        MANAGER.register(new Module("NoSlow", Category.MOVEMENT));
+        MANAGER.register(new Module("AntiAFK", Category.MISC));
+        MANAGER.register(new Module("TestModule", Category.PLAYER));
+    }
+}
