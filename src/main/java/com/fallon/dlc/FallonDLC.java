@@ -1,5 +1,6 @@
 package com.fallon.dlc;
 
+import com.fallon.dlc.module.ModuleTickHandler;
 import com.fallon.dlc.module.ModuleRegistry;
 import com.fallon.dlc.gui.ClickGuiManager;
 import net.fabricmc.api.ClientModInitializer;
@@ -15,7 +16,8 @@ public class FallonDLC implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
       ModuleRegistry.init();
-        ClickGuiManager.init();
+      ModuleTickHandler.init();
+      ClickGuiManager.init();
 
         LOGGER.info("FallonDLC successfully initialized!");
     }
