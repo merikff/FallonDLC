@@ -1,5 +1,6 @@
 package com.fallon.dlc;
 
+import com.fallon.dlc.module.ModuleKeybindHandler;
 import com.fallon.dlc.module.ModuleTickHandler;
 import com.fallon.dlc.module.ModuleRegistry;
 import com.fallon.dlc.gui.ClickGuiManager;
