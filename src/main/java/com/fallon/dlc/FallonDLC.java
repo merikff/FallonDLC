@@ -1,5 +1,6 @@
 package com.fallon.dlc;
 
+import com.fallon.dlc.module.ModuleRegistry;
 import com.fallon.dlc.gui.ClickGuiManager;
 import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
