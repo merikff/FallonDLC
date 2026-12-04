@@ -136,7 +136,7 @@ public class KillAura extends Module {
             return false;
         }
 
-        if (!entity.isAlive() || entity == client.player) {
+        if (!entity.isAlive()) {
             return false;
         }
 
