@@ -1,6 +1,12 @@
 
 package com.fallon.dlc.module;
 
+import com.fallon.dlc.setting.Setting;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 public class Module {
 
     private final String name;
@@ -8,6 +14,8 @@ public class Module {
 
     private boolean enabled;
     private int keybind;
+
+    private final List<Setting<?>> settings = new ArrayList<>();
 
     public Module(String name, Category category) {
         this.name = name;
@@ -41,6 +49,14 @@ public class Module {
     }
 
     public void onTick() {
+    }
+
+    protected void addSetting(Setting<?> setting) {
+        settings.add(setting);
+    }
+
+    public List<Setting<?>> getSettings() {
+        return Collections.unmodifiableList(settings);
     }
 
     public String getName() {
