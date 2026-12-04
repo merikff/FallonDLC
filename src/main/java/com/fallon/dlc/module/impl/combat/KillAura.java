@@ -20,14 +20,17 @@ public class KillAura extends Module {
     public final NumberSetting range =
             new NumberSetting("Range", 3.5, 1.0, 6.0, 0.1);
 
-    public final BooleanSetting players =
-            new BooleanSetting("Players", false);
-
     public final BooleanSetting mobs =
             new BooleanSetting("Mobs", true);
 
     public final BooleanSetting throughWalls =
             new BooleanSetting("Through Walls", false);
+
+    public final BooleanSetting onlyCrits =
+            new BooleanSetting("Only Crits", false);
+
+    public final BooleanSetting sprintReset =
+            new BooleanSetting("Sprint Reset", true);
 
     public final ModeSetting rotation =
             new ModeSetting("Rotation", "Test1", "Test1");
@@ -37,13 +40,18 @@ public class KillAura extends Module {
 
     private LivingEntity target;
 
+    private float virtualYaw;
+    private float virtualPitch;
+    private boolean hasVirtualRotation;
+
     public KillAura() {
         super("KillAura", Category.COMBAT);
 
         addSetting(range);
-        addSetting(players);
         addSetting(mobs);
         addSetting(throughWalls);
+        addSetting(onlyCrits);
+        addSetting(sprintReset);
         addSetting(rotation);
         addSetting(rotationSpeed);
     }
@@ -51,11 +59,13 @@ public class KillAura extends Module {
     @Override
     public void onEnable() {
         target = null;
+        hasVirtualRotation = false;
     }
 
     @Override
     public void onDisable() {
         target = null;
+        hasVirtualRotation = false;
     }
 
     @Override
@@ -67,17 +77,20 @@ public class KillAura extends Module {
                 || client.interactionManager == null
                 || !client.isInSingleplayer()) {
             target = null;
+            hasVirtualRotation = false;
             return;
         }
 
         if (!mobs.isEnabled()) {
             target = null;
+            hasVirtualRotation = false;
             return;
         }
 
         target = findTarget();
 
         if (target == null) {
+            hasVirtualRotation = false;
             return;
         }
 
@@ -85,15 +98,29 @@ public class KillAura extends Module {
             rotateToTarget(client, target);
         }
 
-        if (client.player.distanceTo(target) <= range.getValue()) {
-            if (client.player.getAttackCooldownProgress(0.5F) >= 1.0F) {
-                client.interactionManager.attackEntity(
-                        client.player,
-                        target
-                );
+        if (client.player.distanceTo(target) > range.getValue()) {
+            return;
+        }
 
-                client.player.swingHand(Hand.MAIN_HAND);
-            }
+        if (client.player.getAttackCooldownProgress(0.5F) < 1.0F) {
+            return;
+        }
+
+        if (onlyCrits.isEnabled() && !canCriticalHit(client)) {
+            return;
+        }
+
+        boolean wasSprinting = client.player.isSprinting();
+
+        if (sprintReset.isEnabled() && wasSprinting) {
+            client.player.setSprinting(false);
+        }
+
+        client.interactionManager.attackEntity(client.player, target);
+        client.player.swingHand(Hand.MAIN_HAND);
+
+        if (sprintReset.isEnabled() && wasSprinting) {
+            client.player.setSprinting(true);
         }
     }
 
@@ -104,11 +131,8 @@ public class KillAura extends Module {
             return null;
         }
 
-        double searchRange = range.getValue();
-
-        Box searchBox = client.player
-                .getBoundingBox()
-                .expand(searchRange);
+        Box searchBox =
+                client.player.getBoundingBox().expand(range.getValue());
 
         LivingEntity closestTarget = null;
         double closestDistance = Double.MAX_VALUE;
@@ -132,11 +156,7 @@ public class KillAura extends Module {
     private boolean isValidTarget(MobEntity entity) {
         MinecraftClient client = MinecraftClient.getInstance();
 
-        if (client.player == null) {
-            return false;
-        }
-
-        if (!entity.isAlive()) {
+        if (client.player == null || !entity.isAlive()) {
             return false;
         }
 
@@ -150,6 +170,19 @@ public class KillAura extends Module {
         }
 
         return true;
+    }
+
+    private boolean canCriticalHit(MinecraftClient client) {
+        if (client.player == null) {
+            return false;
+        }
+
+        return client.player.fallDistance > 0.0F
+                && !client.player.isOnGround()
+                && !client.player.isClimbing()
+                && !client.player.isTouchingWater()
+                && !client.player.hasVehicle()
+                && !client.player.isSprinting();
     }
 
     private void rotateToTarget(
@@ -172,31 +205,35 @@ public class KillAura extends Module {
         ) - 90.0F;
 
         float targetPitch = (float) (
-                -MathHelper.atan2(
-                        difference.y,
-                        horizontalDistance
-                ) * 180.0 / Math.PI
+                -MathHelper.atan2(difference.y, horizontalDistance)
+                        * 180.0 / Math.PI
         );
 
-        float maxTurn = (float) (
-                rotationSpeed.getValue() / 20.0
-        );
+        if (!hasVirtualRotation) {
+            virtualYaw = client.player.getYaw();
+            virtualPitch = client.player.getPitch();
+            hasVirtualRotation = true;
+        }
 
-        float newYaw = limitAngle(
-                client.player.getYaw(),
+        float maxTurn =
+                (float) (rotationSpeed.getValue() / 20.0);
+
+        virtualYaw = limitAngle(
+                virtualYaw,
                 targetYaw,
                 maxTurn
         );
 
-        float newPitch = limitAngle(
-                client.player.getPitch(),
+        virtualPitch = limitAngle(
+                virtualPitch,
                 targetPitch,
                 maxTurn
         );
 
-        client.player.setYaw(newYaw);
-        client.player.setPitch(
-                MathHelper.clamp(newPitch, -90.0F, 90.0F)
+        virtualPitch = MathHelper.clamp(
+                virtualPitch,
+                -90.0F,
+                90.0F
         );
     }
 
@@ -205,7 +242,8 @@ public class KillAura extends Module {
             float target,
             float maxChange
     ) {
-        float difference = MathHelper.wrapDegrees(target - current);
+        float difference =
+                MathHelper.wrapDegrees(target - current);
 
         return current + MathHelper.clamp(
                 difference,
@@ -216,5 +254,17 @@ public class KillAura extends Module {
 
     public LivingEntity getTarget() {
         return target;
+    }
+
+    public float getVirtualYaw() {
+        return virtualYaw;
+    }
+
+    public float getVirtualPitch() {
+        return virtualPitch;
+    }
+
+    public boolean hasVirtualRotation() {
+        return hasVirtualRotation;
     }
 }
