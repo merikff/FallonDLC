@@ -54,32 +54,18 @@ public class ModuleButton {
         );
     }
 
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (mouseX < x || mouseX > x + width
+                || mouseY < y || mouseY > y + height) {
+            return false;
+        }
 
-public boolean mouseClicked(double mouseX, double mouseY, int button) {
-    if (mouseX < x || mouseX > x + width
-            || mouseY < y || mouseY > y + height) {
-        return false;
-    }
-
-    // Левая кнопка мыши — включить или выключить модуль
-    if (button == 0) {
-        module.toggle();
-        return true;
-    }
-
-    // Правая кнопка мыши — открыть настройки модуля
-    if (button == 1) {
-        return true;
-    }
-
-    return false;
-}
-
-
-        if (mouseX >= x && mouseX <= x + width
-                && mouseY >= y && mouseY <= y + height) {
-
+        if (button == 0) {
             module.toggle();
+            return true;
+        }
+
+        if (button == 1) {
             return true;
         }
 
