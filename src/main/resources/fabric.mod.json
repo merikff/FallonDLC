@@ -4,9 +4,9 @@
   "id": "fallondlc",
   "version": "${version}",
   "name": "FallonDLC",
-  "description": "Custom Minecraft client with ClickGUI, HUD and combat modules.",
+  "description": "Custom Minecraft Fabric client mod.",
   "authors": [
-    "Fallon"
+    "merikff"
   ],
   "environment": "client",
   "entrypoints": {
@@ -14,6 +14,12 @@
       "com.fallon.dlc.FallonDLC"
     ]
   },
+  "mixins": [
+    {
+      "config": "fallondlc.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "fabricloader": ">=0.16.10",
     "minecraft": "1.21.4",
