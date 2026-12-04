@@ -1,5 +1,6 @@
 package com.fallon.dlc.module;
 
+import com.fallon.dlc.module.impl.combat.KillAura;
 public final class ModuleRegistry {
 
     public static final ModuleManager MANAGER = new ModuleManager();
@@ -8,6 +9,7 @@ public final class ModuleRegistry {
     }
 
     public static void init() {
+        MANAGER.register(new KillAura());
         MANAGER.register(new Module("Sprint", Category.MOVEMENT));
         MANAGER.register(new Module("FullBright", Category.RENDER));
         MANAGER.register(new Module("NoSlow", Category.MOVEMENT));
