@@ -12,6 +12,8 @@ import com.fallon.dlc.setting.BooleanSetting;
 import com.fallon.dlc.setting.NumberSetting;
 import com.fallon.dlc.setting.ModeSetting;
 
+private LivingEntity target;
+
 public class KillAura extends Module {
 
     public final NumberSetting range =
