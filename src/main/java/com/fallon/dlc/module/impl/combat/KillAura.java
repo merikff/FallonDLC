@@ -64,6 +64,7 @@ public class KillAura extends Module {
 
     @Override
     public void onDisable() {
+        resetRotation();
         target = null;
         hasVirtualRotation = false;
     }
@@ -82,6 +83,7 @@ public class KillAura extends Module {
         }
 
         if (!mobs.isEnabled()) {
+            resetRotation();
             target = null;
             hasVirtualRotation = false;
             return;
@@ -90,6 +92,7 @@ public class KillAura extends Module {
         target = findTarget();
 
         if (target == null) {
+            resetRotation();
             hasVirtualRotation = false;
             return;
         }
@@ -102,23 +105,29 @@ public class KillAura extends Module {
             return;
         }
 
-        if (client.player.getAttackCooldownProgress(0.5F) < 1.0F) {
+        if (client.player.getAttackCooldownProgress(0.5F) < 0.9F) {
             return;
         }
 
-        if (onlyCrits.isEnabled() && !canCriticalHit(client)) {
-            return;
-        }
-
+        // Сбрасываем спринт ДО проверки крита.
         boolean wasSprinting = client.player.isSprinting();
 
         if (sprintReset.isEnabled() && wasSprinting) {
             client.player.setSprinting(false);
         }
 
+        // Проверяем крит уже после сброса спринта.
+        if (onlyCrits.isEnabled() && !canCriticalHit(client)) {
+            if (sprintReset.isEnabled() && wasSprinting) {
+                client.player.setSprinting(true);
+            }
+            return;
+        }
+
         client.interactionManager.attackEntity(client.player, target);
         client.player.swingHand(Hand.MAIN_HAND);
 
+        // Возвращаем спринт после атаки.
         if (sprintReset.isEnabled() && wasSprinting) {
             client.player.setSprinting(true);
         }
@@ -182,7 +191,10 @@ public class KillAura extends Module {
                 && !client.player.isClimbing()
                 && !client.player.isTouchingWater()
                 && !client.player.hasVehicle()
-                && !client.player.isSprinting();
+                && !client.player.isSprinting()
+                && !client.player.hasStatusEffect(
+                        net.minecraft.entity.effect.StatusEffects.BLINDNESS
+                );
     }
 
     private void rotateToTarget(
@@ -235,6 +247,25 @@ public class KillAura extends Module {
                 -90.0F,
                 90.0F
         );
+
+        // Поворачиваем модель игрока, но не обычную камеру.
+        float bodyYaw = virtualYaw;
+
+        client.player.setBodyYaw(bodyYaw);
+        client.player.setHeadYaw(virtualYaw);
+    }
+
+    private void resetRotation() {
+        MinecraftClient client = MinecraftClient.getInstance();
+
+        if (client.player == null) {
+            return;
+        }
+
+        float playerYaw = client.player.getYaw();
+
+        client.player.setBodyYaw(playerYaw);
+        client.player.setHeadYaw(playerYaw);
     }
 
     private float limitAngle(
