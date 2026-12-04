@@ -38,8 +38,15 @@ public class KillAura extends Module {
     private LivingEntity target;
 
     public KillAura() {
-        super("KillAura", Category.COMBAT);
-    }
+    super("KillAura", Category.COMBAT);
+
+    addSetting(range);
+    addSetting(players);
+    addSetting(mobs);
+    addSetting(throughWalls);
+    addSetting(rotation);
+    addSetting(rotationSpeed);
+}
 
     @Override
     public void onEnable() {
