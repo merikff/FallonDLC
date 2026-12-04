@@ -1,5 +1,9 @@
 package com.fallon.dlc.module.impl.combat;
 
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import com.fallon.dlc.module.Category;
 import com.fallon.dlc.module.Module;
 import com.fallon.dlc.setting.BooleanSetting;
@@ -29,4 +33,38 @@ public final NumberSetting rotationSpeed =
         super("KillAura", Category.COMBAT);
     }
 
+}
+  private boolean isValidTarget(LivingEntity entity) {
+
+    MinecraftClient client = MinecraftClient.getInstance();
+
+    if (client.player == null || client.world == null) {
+        return false;
+    }
+
+    if (entity == client.player) {
+        return false;
+    }
+
+    if (!entity.isAlive()) {
+        return false;
+    }
+
+    if (entity instanceof PlayerEntity) {
+        if (!players.isEnabled()) {
+            return false;
+        }
+    } else if (entity instanceof MobEntity) {
+        if (!mobs.isEnabled()) {
+            return false;
+        }
+    } else {
+        return false;
+    }
+
+    if (client.player.distanceTo(entity) > range.getValue()) {
+        return false;
+    }
+
+    return true;
 }
