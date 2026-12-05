@@ -8,7 +8,6 @@ import com.fallon.dlc.setting.ModeSetting;
 import com.fallon.dlc.setting.NumberSetting;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -108,7 +107,13 @@ public class KillAura extends Module {
             return;
         }
 
-        // Встроенный Sprint Reset
+        // Only Crits: сначала проверяем падение.
+        // На земле и во время подъёма не атакуем.
+        if (onlyCrits.isEnabled() && !canCriticalHit(client)) {
+            return;
+        }
+
+        // Встроенный Sprint Reset.
         boolean wasSprinting = client.player.isSprinting();
 
         if (wasSprinting) {
@@ -124,19 +129,19 @@ public class KillAura extends Module {
             }
         }
 
-        if (onlyCrits.isEnabled() && !canCriticalHit(client)) {
-            restoreSprint(client, wasSprinting);
-            return;
-        }
+        client.interactionManager.attackEntity(
+                client.player,
+                target
+        );
 
-        client.interactionManager.attackEntity(client.player, target);
         client.player.swingHand(Hand.MAIN_HAND);
 
         restoreSprint(client, wasSprinting);
     }
 
     private LivingEntity findTarget(MinecraftClient client) {
-        Box box = client.player.getBoundingBox().expand(range.getValue());
+        Box box = client.player.getBoundingBox()
+                .expand(range.getValue());
 
         return client.world.getEntitiesByClass(
                 LivingEntity.class,
@@ -175,10 +180,14 @@ public class KillAura extends Module {
             return false;
         }
 
-        return throughWalls.isEnabled() || client.player.canSee(entity);
+        return throughWalls.isEnabled()
+                || client.player.canSee(entity);
     }
 
-    private void rotateBody(MinecraftClient client, LivingEntity target) {
+    private void rotateBody(
+            MinecraftClient client,
+            LivingEntity target
+    ) {
         Vec3d difference = target.getPos()
                 .subtract(client.player.getPos());
 
@@ -203,8 +212,14 @@ public class KillAura extends Module {
         client.player.setHeadYaw(bodyYaw);
     }
 
-    private float limitAngle(float current, float target, float speed) {
-        float difference = MathHelper.wrapDegrees(target - current);
+    private float limitAngle(
+            float current,
+            float target,
+            float speed
+    ) {
+        float difference = MathHelper.wrapDegrees(
+                target - current
+        );
 
         return current + MathHelper.clamp(
                 difference,
@@ -234,16 +249,20 @@ public class KillAura extends Module {
     }
 
     private boolean canCriticalHit(MinecraftClient client) {
-        return client.player != null
-                && client.player.fallDistance > 0.0F
+        if (client.player == null) {
+            return false;
+        }
+
+        return client.player.fallDistance > 0.0F
                 && client.player.getVelocity().y < 0.0
                 && !client.player.isOnGround()
                 && !client.player.isClimbing()
                 && !client.player.isTouchingWater()
                 && !client.player.hasVehicle()
-                && !client.player.isSprinting()
                 && !client.player.isGliding()
-                && !client.player.hasStatusEffect(StatusEffects.BLINDNESS);
+                && !client.player.hasStatusEffect(
+                        StatusEffects.BLINDNESS
+                );
     }
 
     public LivingEntity getTarget() {
