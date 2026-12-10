@@ -1,5 +1,5 @@
 
-package com.fallon.dlc.mixin;
+package com.fallon.dlc.mixin.client;
 
 import com.fallon.dlc.training.TrainingManager;
 
