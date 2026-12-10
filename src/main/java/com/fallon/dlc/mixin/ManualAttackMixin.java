@@ -30,7 +30,6 @@ public abstract class ManualAttackMixin {
 
         if (client.player == null
                 || client.world == null
-                || !client.isInSingleplayer()
                 || !TrainingManager.isRecording()) {
             return;
         }
