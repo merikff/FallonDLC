@@ -3,7 +3,6 @@ package com.fallon.dlc.training;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -31,24 +30,27 @@ public final class TrainingManager {
             new ArrayList<>();
 
     private static boolean recording = false;
+    private static boolean replaying = false;
+    private static int replayIndex = 0;
 
     private TrainingManager() {
     }
 
     // Начать запись обучения
     public static void startTraining() {
-      TrainingFakePlayer.spawn();
-        recording = true;
+        stopReplay();
+        TrainingFakePlayer.spawn();
+
         samples.clear();
+        recording = true;
     }
 
     // Остановить запись обучения
     public static void stopTraining() {
-      TrainingFakePlayer.remove();
+        TrainingFakePlayer.remove();
         recording = false;
     }
 
-    // Проверить состояние записи
     public static boolean isRecording() {
         return recording;
     }
@@ -69,7 +71,7 @@ public final class TrainingManager {
             return;
         }
 
-        TrainingSample sample = new TrainingSample(
+        samples.add(new TrainingSample(
                 targetType,
                 yaw,
                 pitch,
@@ -79,9 +81,7 @@ public final class TrainingManager {
                 sprinting,
                 onGround,
                 attacking
-        );
-
-        samples.add(sample);
+        ));
     }
 
     // Сохранить модель
@@ -97,14 +97,13 @@ public final class TrainingManager {
             }
 
             return true;
-
         } catch (IOException exception) {
             exception.printStackTrace();
             return false;
         }
     }
 
-    // Загрузить модель
+    // Загрузить модель из файла
     public static boolean loadModel() {
         if (!Files.exists(MODEL_PATH)) {
             return false;
@@ -116,24 +115,86 @@ public final class TrainingManager {
                     TrainingData.class
             );
 
-            samples.clear();
-
-            if (data != null && data.samples != null) {
-                samples.addAll(data.samples);
+            if (data == null || data.samples == null) {
+                return false;
             }
 
-            recording = false;
-            return true;
+            samples.clear();
+            samples.addAll(data.samples);
 
+            recording = false;
+            stopReplay();
+
+            return !samples.isEmpty();
         } catch (Exception exception) {
             exception.printStackTrace();
             return false;
         }
     }
 
+    // Активировать записанный профиль
+    public static boolean startReplay() {
+        stopTraining();
+        stopReplay();
+
+        // Если текущая запись пуста, загружаем сохранённую модель
+        if (samples.isEmpty() && !loadModel()) {
+            return false;
+        }
+
+        if (samples.isEmpty()) {
+            return false;
+        }
+
+        replayIndex = 0;
+        replaying = true;
+        return true;
+    }
+
+    // Остановить воспроизведение
+    public static void stopReplay() {
+        replaying = false;
+        replayIndex = 0;
+    }
+
+    public static boolean isReplayActive() {
+        return replaying;
+    }
+
+    // Получить следующий пример для KillAura
+    public static TrainingSample getNextReplaySample() {
+        if (!replaying) {
+            return null;
+        }
+
+        if (replayIndex >= samples.size()) {
+            stopReplay();
+            return null;
+        }
+
+        TrainingSample sample = samples.get(replayIndex);
+        replayIndex++;
+
+        if (replayIndex >= samples.size()) {
+            // Последний пример ещё возвращается вызывающему коду.
+            // Следующий запрос завершит Replay.
+        }
+
+        return sample;
+    }
+
+    public static int getReplayIndex() {
+        return replayIndex;
+    }
+
+    public static int getReplaySampleCount() {
+        return samples.size();
+    }
+
     // Удалить все обучающие данные
     public static void resetTraining() {
-        recording = false;
+        stopTraining();
+        stopReplay();
         samples.clear();
 
         try {
@@ -143,22 +204,18 @@ public final class TrainingManager {
         }
     }
 
-    // Получить количество записанных примеров
     public static int getSampleCount() {
         return samples.size();
     }
 
-    // Получить сохранённые примеры
     public static List<TrainingSample> getSamples() {
         return Collections.unmodifiableList(samples);
     }
 
-    // Данные всей модели
     private static class TrainingData {
         private List<TrainingSample> samples = new ArrayList<>();
     }
 
-    // Один пример поведения
     public static class TrainingSample {
 
         public String targetType;
