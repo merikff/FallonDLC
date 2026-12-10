@@ -5,6 +5,7 @@ import com.fallon.dlc.module.Category;
 import com.fallon.dlc.module.Module;
 import com.fallon.dlc.module.ModuleRegistry;
 import com.fallon.dlc.setting.Setting;
+import com.fallon.dlc.training.TrainingManager;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -34,6 +35,9 @@ public class ClickGuiScreen extends Screen {
 
     private float animationProgress = 0.0F;
     private boolean closing = false;
+
+    private static final int BUTTON_WIDTH = 146;
+    private static final int BUTTON_HEIGHT = 19;
 
     public ClickGuiScreen() {
         super(Text.literal("FallonDLC"));
@@ -106,6 +110,142 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
+    private void drawTrainingButton(
+            DrawContext context,
+            int x,
+            int y,
+            String text,
+            boolean hovered,
+            boolean enabled
+    ) {
+        int background;
+
+        if (!enabled) {
+            background = 0xFF252530;
+        } else if (hovered) {
+            background = 0xFF49305F;
+        } else {
+            background = 0xFF30253D;
+        }
+
+        context.fill(
+                x, y,
+                x + BUTTON_WIDTH, y + BUTTON_HEIGHT,
+                background
+        );
+
+        context.fill(
+                x, y,
+                x + 2, y + BUTTON_HEIGHT,
+                enabled ? 0xFFAA55FF : 0xFF555555
+        );
+
+        context.drawText(
+                this.textRenderer,
+                text,
+                x + 8,
+                y + 6,
+                enabled ? 0xFFFFFFFF : 0xFF999999,
+                false
+        );
+    }
+
+    private boolean isHovered(
+            double mouseX,
+            double mouseY,
+            int x,
+            int y
+    ) {
+        return mouseX >= x
+                && mouseX <= x + BUTTON_WIDTH
+                && mouseY >= y
+                && mouseY <= y + BUTTON_HEIGHT;
+    }
+
+    private void renderTrainingPanel(
+            DrawContext context,
+            int mouseX,
+            int mouseY,
+            int settingsX,
+            int settingsY
+    ) {
+        int sectionY = settingsY + 220;
+
+        boolean recording = TrainingManager.isRecording();
+
+        context.drawText(
+                this.textRenderer,
+                "Training",
+                settingsX + 7,
+                sectionY,
+                0xFFAA55FF,
+                false
+        );
+
+        context.drawText(
+                this.textRenderer,
+                recording ? "Status: Recording" : "Status: Stopped",
+                settingsX + 7,
+                sectionY + 17,
+                recording ? 0xFF55FF88 : 0xFFAAAAAA,
+                false
+        );
+
+        context.drawText(
+                this.textRenderer,
+                "Samples: " + TrainingManager.getSampleCount(),
+                settingsX + 7,
+                sectionY + 33,
+                0xFFCCCCCC,
+                false
+        );
+
+        int buttonX = settingsX + 8;
+        int buttonY = sectionY + 51;
+
+        drawTrainingButton(
+                context,
+                buttonX,
+                buttonY,
+                "Start Training",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                !recording
+        );
+
+        buttonY += 23;
+
+        drawTrainingButton(
+                context,
+                buttonX,
+                buttonY,
+                "Stop Training",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                recording
+        );
+
+        buttonY += 23;
+
+        drawTrainingButton(
+                context,
+                buttonX,
+                buttonY,
+                "Save Model",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                true
+        );
+
+        buttonY += 23;
+
+        drawTrainingButton(
+                context,
+                buttonX,
+                buttonY,
+                "Reset Training",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                !recording
+        );
+    }
+
     private int applyAlpha(int color, float alpha) {
         int originalAlpha = (color >>> 24) & 0xFF;
         int newAlpha = (int) (originalAlpha * alpha);
@@ -143,21 +283,18 @@ public class ClickGuiScreen extends Screen {
         int x = (this.width - windowWidth) / 2;
         int y = (this.height - windowHeight) / 2;
 
-        // Main background
         context.fill(
                 x, y,
                 x + windowWidth, y + windowHeight,
                 0xF0101018
         );
 
-        // Header
         context.fill(
                 x, y,
                 x + windowWidth, y + 30,
                 0xFF191923
         );
 
-        // Purple accent
         context.fill(
                 x, y + 29,
                 x + windowWidth, y + 30,
@@ -182,7 +319,6 @@ public class ClickGuiScreen extends Screen {
                 false
         );
 
-        // Category panels and module buttons
         for (Category category : Category.values()) {
             panels.get(category).render(context);
 
@@ -191,7 +327,6 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
-        // Settings panel
         int settingsX = x + 368;
         int settingsY = y + 42;
 
@@ -248,7 +383,14 @@ public class ClickGuiScreen extends Screen {
             );
         }
 
-        // Fade-in / fade-out overlay for the whole GUI
+        renderTrainingPanel(
+                context,
+                mouseX,
+                mouseY,
+                settingsX,
+                settingsY
+        );
+
         float overlayAlpha = 1.0F - animationProgress;
 
         if (overlayAlpha > 0.0F) {
@@ -276,7 +418,49 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        // Module buttons
+        if (button == 0) {
+            int x = (this.width - windowWidth) / 2;
+            int y = (this.height - windowHeight) / 2;
+
+            int settingsX = x + 368;
+            int settingsY = y + 42;
+
+            int buttonX = settingsX + 8;
+            int buttonY = settingsY + 220 + 51;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                if (!TrainingManager.isRecording()) {
+                    TrainingManager.startTraining();
+                }
+                return true;
+            }
+
+            buttonY += 23;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                if (TrainingManager.isRecording()) {
+                    TrainingManager.stopTraining();
+                }
+                return true;
+            }
+
+            buttonY += 23;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                TrainingManager.saveModel();
+                return true;
+            }
+
+            buttonY += 23;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                if (!TrainingManager.isRecording()) {
+                    TrainingManager.resetTraining();
+                }
+                return true;
+            }
+        }
+
         for (Category category : Category.values()) {
             for (ModuleButton moduleButton : buttons.get(category)) {
                 if (moduleButton.mouseClicked(mouseX, mouseY, button)) {
@@ -288,7 +472,6 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
-        // Setting components
         if (selectedModule != null) {
             for (SettingComponent component : settingComponents) {
                 if (component.mouseClicked(mouseX, mouseY, button)) {
