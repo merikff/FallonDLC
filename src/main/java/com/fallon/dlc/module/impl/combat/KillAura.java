@@ -6,6 +6,8 @@ import com.fallon.dlc.module.Module;
 import com.fallon.dlc.setting.BooleanSetting;
 import com.fallon.dlc.setting.ModeSetting;
 import com.fallon.dlc.setting.NumberSetting;
+import com.fallon.dlc.training.TrainingManager;
+import com.fallon.dlc.training.TrainingManager.TrainingSample;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.LivingEntity;
@@ -86,11 +88,21 @@ public class KillAura extends Module {
 
         if (client.player == null
                 || client.world == null
-                || client.interactionManager == null
-                || !client.isInSingleplayer()) {
+                || client.interactionManager == null) {
             target = null;
             hasBodyRotation = false;
             return;
+        }
+
+        boolean replay = TrainingManager.isReplayActive();
+        TrainingSample sample = null;
+
+        if (replay) {
+            sample = TrainingManager.getNextReplaySample();
+
+            if (sample == null) {
+                replay = false;
+            }
         }
 
         target = findTarget(client);
@@ -100,11 +112,19 @@ public class KillAura extends Module {
             return;
         }
 
-        if (rotation.getValue().equals("Test1")) {
+        // В режиме Replay используем записанный поворот.
+        if (replay && sample != null) {
+            applyReplayRotation(client, sample);
+        } else if (rotation.getValue().equals("Test1")) {
             rotateBody(client, target);
         }
 
         if (client.player.distanceTo(target) > range.getValue()) {
+            return;
+        }
+
+        // Воспроизводим только записанные атакующие действия.
+        if (replay && sample != null && !sample.attacking) {
             return;
         }
 
@@ -116,9 +136,36 @@ public class KillAura extends Module {
             return;
         }
 
-        // Встроенный Sprint Reset.
+        attack(client, target);
+    }
+
+    private void applyReplayRotation(
+            MinecraftClient client,
+            TrainingSample sample
+    ) {
+        if (client.player == null) {
+            return;
+        }
+
+        client.player.setYaw(sample.yaw);
+        client.player.setPitch(
+                MathHelper.clamp(sample.pitch, -90.0F, 90.0F)
+        );
+
+        client.player.bodyYaw = sample.yaw;
+        client.player.setHeadYaw(sample.yaw);
+
+        bodyYaw = sample.yaw;
+        hasBodyRotation = true;
+    }
+
+    private void attack(
+            MinecraftClient client,
+            LivingEntity target
+    ) {
         boolean wasSprinting = client.player.isSprinting();
 
+        // Sprint Reset.
         if (wasSprinting) {
             client.player.setSprinting(false);
 
@@ -205,7 +252,6 @@ public class KillAura extends Module {
             return false;
         }
 
-        // Дополнительные переключатели категорий.
         if (isMob && !mobs.isEnabled()) {
             return false;
         }
