@@ -37,12 +37,14 @@ public final class TrainingManager {
 
     // Начать запись обучения
     public static void startTraining() {
+      TrainingFakePlayer.spawn();
         recording = true;
         samples.clear();
     }
 
     // Остановить запись обучения
     public static void stopTraining() {
+      TrainingFakePlayer.remove();
         recording = false;
     }
 
