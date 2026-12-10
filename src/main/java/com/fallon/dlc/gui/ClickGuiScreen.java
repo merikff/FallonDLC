@@ -6,6 +6,7 @@ import com.fallon.dlc.module.Module;
 import com.fallon.dlc.module.ModuleRegistry;
 import com.fallon.dlc.setting.Setting;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -30,6 +31,9 @@ public class ClickGuiScreen extends Screen {
 
     private final int windowWidth = 540;
     private final int windowHeight = 370;
+
+    private float animationProgress = 0.0F;
+    private boolean closing = false;
 
     public ClickGuiScreen() {
         super(Text.literal("FallonDLC"));
@@ -95,14 +99,18 @@ public class ClickGuiScreen extends Screen {
         selectedModule = module;
         settingComponents.clear();
 
-        int index = 0;
-
         for (Setting<?> setting : module.getSettings()) {
             settingComponents.add(
                     new SettingComponent(setting, 0, 0)
             );
-            index++;
         }
+    }
+
+    private int applyAlpha(int color, float alpha) {
+        int originalAlpha = (color >>> 24) & 0xFF;
+        int newAlpha = (int) (originalAlpha * alpha);
+
+        return (color & 0x00FFFFFF) | (newAlpha << 24);
     }
 
     @Override
@@ -112,6 +120,23 @@ public class ClickGuiScreen extends Screen {
             int mouseY,
             float delta
     ) {
+        if (!closing) {
+            animationProgress = Math.min(
+                    1.0F,
+                    animationProgress + 0.12F
+            );
+        } else {
+            animationProgress = Math.max(
+                    0.0F,
+                    animationProgress - 0.16F
+            );
+
+            if (animationProgress <= 0.0F) {
+                MinecraftClient.getInstance().setScreen(null);
+                return;
+            }
+        }
+
         renderBackground(context, mouseX, mouseY, delta);
         updatePositions();
 
@@ -132,11 +157,11 @@ public class ClickGuiScreen extends Screen {
                 0xFF191923
         );
 
-        // Accent line
+        // Purple accent
         context.fill(
                 x, y + 29,
                 x + windowWidth, y + 30,
-                0xFF9B59FF
+                0xFFAA55FF
         );
 
         context.drawText(
@@ -223,6 +248,21 @@ public class ClickGuiScreen extends Screen {
             );
         }
 
+        // Fade-in / fade-out overlay for the whole GUI
+        float overlayAlpha = 1.0F - animationProgress;
+
+        if (overlayAlpha > 0.0F) {
+            int alpha = (int) (overlayAlpha * 190.0F);
+
+            context.fill(
+                    x,
+                    y,
+                    x + windowWidth,
+                    y + windowHeight,
+                    (alpha << 24)
+            );
+        }
+
         super.render(context, mouseX, mouseY, delta);
     }
 
@@ -232,6 +272,10 @@ public class ClickGuiScreen extends Screen {
             double mouseY,
             int button
     ) {
+        if (closing || animationProgress < 0.8F) {
+            return true;
+        }
+
         // Module buttons
         for (Category category : Category.values()) {
             for (ModuleButton moduleButton : buttons.get(category)) {
@@ -254,6 +298,13 @@ public class ClickGuiScreen extends Screen {
         }
 
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void close() {
+        if (!closing) {
+            closing = true;
+        }
     }
 
     @Override
