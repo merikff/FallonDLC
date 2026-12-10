@@ -11,7 +11,22 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
 public final class HudManager {
+
+    private static final int ACCENT = 0xFFAA55FF;
+
+    private static final Map<String, Float> modulePositions =
+            new HashMap<>();
+
+    private static LivingEntity currentTarget;
+
+    private static float displayedHealth = 0.0F;
+    private static float targetAlpha = 0.0F;
 
     private HudManager() {
     }
@@ -29,13 +44,16 @@ public final class HudManager {
         });
     }
 
-    // Список включённых модулей справа сверху
+    // Плавное появление и перемещение списка модулей
     private static void renderEnabledModules(
             DrawContext context,
             MinecraftClient client
     ) {
         int screenWidth = client.getWindow().getScaledWidth();
-        int y = 8;
+
+        int targetY = 8;
+
+        Set<String> activeModules = new HashSet<>();
 
         for (Module module : ModuleRegistry.MANAGER.getModules()) {
             if (!module.isEnabled()) {
@@ -43,93 +61,154 @@ public final class HudManager {
             }
 
             String name = module.getName();
+            activeModules.add(name);
+
             int textWidth = client.textRenderer.getWidth(name);
+
+            float currentY = modulePositions.getOrDefault(
+                    name,
+                    (float) targetY
+            );
+
+            currentY = smooth(currentY, targetY, 0.22F);
+            modulePositions.put(name, currentY);
+
+            int x = screenWidth - textWidth - 10;
+            int y = Math.round(currentY);
+
+            // Subtle background
+            context.fill(
+                    x - 5,
+                    y - 3,
+                    screenWidth - 4,
+                    y + 11,
+                    0x8020202C
+            );
+
+            // Purple accent
+            context.fill(
+                    screenWidth - 4,
+                    y - 3,
+                    screenWidth - 2,
+                    y + 11,
+                    ACCENT
+            );
 
             context.drawTextWithShadow(
                     client.textRenderer,
                     Text.literal(name),
-                    screenWidth - textWidth - 8,
+                    x,
                     y,
-                    0xFFAA55FF
+                    0xFFFFFFFF
             );
 
-            y += 12;
+            targetY += 16;
         }
+
+        modulePositions.keySet().removeIf(
+                name -> !activeModules.contains(name)
+        );
     }
 
-    // Target HUD слева по центру
+    // Плавный Target HUD
     private static void renderTargetHud(
             DrawContext context,
             MinecraftClient client
     ) {
-        if (!(client.targetedEntity instanceof LivingEntity target)) {
+        if (client.targetedEntity instanceof LivingEntity target
+                && target.isAlive()) {
+            currentTarget = target;
+            targetAlpha = smooth(targetAlpha, 1.0F, 0.18F);
+        } else {
+            targetAlpha = smooth(targetAlpha, 0.0F, 0.14F);
+        }
+
+        if (currentTarget == null || targetAlpha < 0.01F) {
+            if (targetAlpha < 0.01F) {
+                currentTarget = null;
+            }
             return;
         }
 
-        if (!target.isAlive()) {
-            return;
-        }
+        float health = Math.max(0.0F, currentTarget.getHealth());
+        float maxHealth = Math.max(1.0F, currentTarget.getMaxHealth());
 
-        float health = target.getHealth();
-        float maxHealth = target.getMaxHealth();
-
-        if (maxHealth <= 0) {
-            return;
-        }
+        displayedHealth = smooth(
+                displayedHealth,
+                health,
+                0.16F
+        );
 
         float healthPercent = MathHelper.clamp(
-                health / maxHealth,
+                displayedHealth / maxHealth,
                 0.0F,
                 1.0F
         );
 
-        double distance = client.player.distanceTo(target);
+        double distance = client.player.distanceTo(currentTarget);
 
         int x = 8;
         int y = client.getWindow().getScaledHeight() / 2 + 10;
 
-        int width = 155;
-        int height = 55;
+        int width = 165;
+        int height = 59;
 
-        // Фон
-        context.fill(
+        // Background
+        fillWithAlpha(
+                context,
                 x, y,
                 x + width, y + height,
-                0xE6101018
+                0xE6101018,
+                targetAlpha
         );
 
-        // Верхняя фиолетовая линия
-        context.fill(
+        // Top accent
+        fillWithAlpha(
+                context,
                 x, y,
                 x + width, y + 2,
-                0xFFAA55FF
+                ACCENT,
+                targetAlpha
         );
 
-        // Имя цели
-        context.drawTextWithShadow(
-                client.textRenderer,
-                target.getName(),
-                x + 7,
-                y + 7,
-                0xFFFFFFFF
+        // Left accent
+        fillWithAlpha(
+                context,
+                x, y,
+                x + 2, y + height,
+                ACCENT,
+                targetAlpha
         );
 
-        // Здоровье
+        // Target name
+        drawText(
+                context,
+                client,
+                currentTarget.getName(),
+                x + 9,
+                y + 8,
+                0xFFFFFFFF,
+                targetAlpha
+        );
+
+        // Health text
         String healthText = String.format(
                 "%.1f / %.1f HP",
-                health,
+                displayedHealth,
                 maxHealth
         );
 
-        context.drawTextWithShadow(
-                client.textRenderer,
+        drawText(
+                context,
+                client,
                 Text.literal(healthText),
-                x + 7,
-                y + 20,
-                0xFFCCCCCC
+                x + 9,
+                y + 23,
+                0xFFCCCCCC,
+                targetAlpha
         );
 
-        // Расстояние
+        // Distance
         String distanceText = String.format(
                 "%.1f blocks",
                 distance
@@ -137,34 +216,92 @@ public final class HudManager {
 
         int distanceWidth = client.textRenderer.getWidth(distanceText);
 
-        context.drawTextWithShadow(
-                client.textRenderer,
+        drawText(
+                context,
+                client,
                 Text.literal(distanceText),
-                x + width - distanceWidth - 7,
-                y + 7,
-                0xFFAAAAAA
+                x + width - distanceWidth - 9,
+                y + 8,
+                0xFFAAAAAA,
+                targetAlpha
         );
 
-        // Фон полоски здоровья
-        int barX = x + 7;
-        int barY = y + 40;
-        int barWidth = width - 14;
+        // Health bar background
+        int barX = x + 9;
+        int barY = y + 43;
+        int barWidth = width - 18;
 
-        context.fill(
+        fillWithAlpha(
+                context,
                 barX, barY,
-                barX + barWidth, barY + 6,
-                0xFF35313D
+                barX + barWidth, barY + 7,
+                0xFF35313D,
+                targetAlpha
         );
 
-        // Заполнение полоски здоровья
+        // Smooth health bar
         int filledWidth = (int) (barWidth * healthPercent);
 
         if (filledWidth > 0) {
-            context.fill(
+            fillWithAlpha(
+                    context,
                     barX, barY,
-                    barX + filledWidth, barY + 6,
-                    0xFFAA55FF
+                    barX + filledWidth, barY + 7,
+                    ACCENT,
+                    targetAlpha
             );
         }
+    }
+
+    private static float smooth(
+            float current,
+            float target,
+            float speed
+    ) {
+        return current + (target - current) * speed;
+    }
+
+    private static int withAlpha(int color, float alpha) {
+        int originalAlpha = (color >>> 24) & 0xFF;
+        int newAlpha = MathHelper.clamp(
+                (int) (originalAlpha * alpha),
+                0,
+                255
+        );
+
+        return (color & 0x00FFFFFF) | (newAlpha << 24);
+    }
+
+    private static void fillWithAlpha(
+            DrawContext context,
+            int x1,
+            int y1,
+            int x2,
+            int y2,
+            int color,
+            float alpha
+    ) {
+        context.fill(
+                x1, y1, x2, y2,
+                withAlpha(color, alpha)
+        );
+    }
+
+    private static void drawText(
+            DrawContext context,
+            MinecraftClient client,
+            Text text,
+            int x,
+            int y,
+            int color,
+            float alpha
+    ) {
+        context.drawTextWithShadow(
+                client.textRenderer,
+                text,
+                x,
+                y,
+                withAlpha(color, alpha)
+        );
     }
 }
