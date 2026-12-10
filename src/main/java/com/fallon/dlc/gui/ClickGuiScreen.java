@@ -31,7 +31,7 @@ public class ClickGuiScreen extends Screen {
     private Module selectedModule;
 
     private final int windowWidth = 540;
-    private final int windowHeight = 370;
+    private final int windowHeight = 430;
 
     private float animationProgress = 0.0F;
     private boolean closing = false;
@@ -169,9 +169,10 @@ public class ClickGuiScreen extends Screen {
             int settingsX,
             int settingsY
     ) {
-        int sectionY = settingsY + 220;
+        int sectionY = settingsY + 185;
 
         boolean recording = TrainingManager.isRecording();
+        boolean replaying = TrainingManager.isReplayActive();
 
         context.drawText(
                 this.textRenderer,
@@ -200,49 +201,78 @@ public class ClickGuiScreen extends Screen {
                 false
         );
 
-        int buttonX = settingsX + 8;
-        int buttonY = sectionY + 51;
-
-        drawTrainingButton(
-                context,
-                buttonX,
-                buttonY,
-                "Start Training",
-                isHovered(mouseX, mouseY, buttonX, buttonY),
-                !recording
+        context.drawText(
+                this.textRenderer,
+                replaying ? "Replay: ON" : "Replay: OFF",
+                settingsX + 7,
+                sectionY + 49,
+                replaying ? 0xFF55FF88 : 0xFFAAAAAA,
+                false
         );
 
-        buttonY += 23;
+        context.drawText(
+                this.textRenderer,
+                "Step: " + TrainingManager.getReplayIndex()
+                        + " / " + TrainingManager.getReplaySampleCount(),
+                settingsX + 7,
+                sectionY + 65,
+                0xFFCCCCCC,
+                false
+        );
+
+        int buttonX = settingsX + 8;
+        int buttonY = sectionY + 83;
 
         drawTrainingButton(
-                context,
-                buttonX,
-                buttonY,
+                context, buttonX, buttonY,
+                "Start Training",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                !recording && !replaying
+        );
+
+        buttonY += 22;
+
+        drawTrainingButton(
+                context, buttonX, buttonY,
                 "Stop Training",
                 isHovered(mouseX, mouseY, buttonX, buttonY),
                 recording
         );
 
-        buttonY += 23;
+        buttonY += 22;
 
         drawTrainingButton(
-                context,
-                buttonX,
-                buttonY,
+                context, buttonX, buttonY,
                 "Save Model",
                 isHovered(mouseX, mouseY, buttonX, buttonY),
-                true
+                !recording
         );
 
-        buttonY += 23;
+        buttonY += 22;
 
         drawTrainingButton(
-                context,
-                buttonX,
-                buttonY,
+                context, buttonX, buttonY,
                 "Reset Training",
                 isHovered(mouseX, mouseY, buttonX, buttonY),
-                !recording
+                !recording && !replaying
+        );
+
+        buttonY += 22;
+
+        drawTrainingButton(
+                context, buttonX, buttonY,
+                "Replay",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                !recording && !replaying
+        );
+
+        buttonY += 22;
+
+        drawTrainingButton(
+                context, buttonX, buttonY,
+                "Stop Replay",
+                isHovered(mouseX, mouseY, buttonX, buttonY),
+                replaying
         );
     }
 
@@ -334,7 +364,7 @@ public class ClickGuiScreen extends Screen {
                 settingsX,
                 settingsY,
                 settingsX + 162,
-                settingsY + 318,
+                settingsY + 378,
                 0xF0191923
         );
 
@@ -426,16 +456,19 @@ public class ClickGuiScreen extends Screen {
             int settingsY = y + 42;
 
             int buttonX = settingsX + 8;
-            int buttonY = settingsY + 220 + 51;
+            int buttonY = settingsY + 185 + 83;
 
+            // Start Training
             if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
-                if (!TrainingManager.isRecording()) {
+                if (!TrainingManager.isRecording()
+                        && !TrainingManager.isReplayActive()) {
                     TrainingManager.startTraining();
                 }
                 return true;
             }
 
-            buttonY += 23;
+            // Stop Training
+            buttonY += 22;
 
             if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
                 if (TrainingManager.isRecording()) {
@@ -444,19 +477,43 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
 
-            buttonY += 23;
-
-            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
-                TrainingManager.saveModel();
-                return true;
-            }
-
-            buttonY += 23;
+            // Save Model
+            buttonY += 22;
 
             if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
                 if (!TrainingManager.isRecording()) {
+                    TrainingManager.saveModel();
+                }
+                return true;
+            }
+
+            // Reset Training
+            buttonY += 22;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                if (!TrainingManager.isRecording()
+                        && !TrainingManager.isReplayActive()) {
                     TrainingManager.resetTraining();
                 }
+                return true;
+            }
+
+            // Replay
+            buttonY += 22;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                if (!TrainingManager.isRecording()
+                        && !TrainingManager.isReplayActive()) {
+                    TrainingManager.startReplay();
+                }
+                return true;
+            }
+
+            // Stop Replay
+            buttonY += 22;
+
+            if (isHovered(mouseX, mouseY, buttonX, buttonY)) {
+                TrainingManager.stopReplay();
                 return true;
             }
         }
