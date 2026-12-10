@@ -40,6 +40,16 @@ public class KillAura extends Module {
     public final ModeSetting rotation =
             new ModeSetting("Rotation", "Test1", "Test1");
 
+    public final ModeSetting trainingTarget =
+            new ModeSetting(
+                    "Training Target",
+                    "FakePlayer",
+                    "FakePlayer",
+                    "Mobs",
+                    "Both",
+                    "Player"
+            );
+
     private static final float ROTATION_SPEED = 360.0F;
 
     private LivingEntity target;
@@ -55,6 +65,7 @@ public class KillAura extends Module {
         addSetting(throughWalls);
         addSetting(onlyCrits);
         addSetting(rotation);
+        addSetting(trainingTarget);
     }
 
     @Override
@@ -82,12 +93,6 @@ public class KillAura extends Module {
             return;
         }
 
-        if (!mobs.isEnabled() && !players.isEnabled()) {
-            target = null;
-            hasBodyRotation = false;
-            return;
-        }
-
         target = findTarget(client);
 
         if (target == null) {
@@ -107,8 +112,6 @@ public class KillAura extends Module {
             return;
         }
 
-        // Only Crits: сначала проверяем падение.
-        // На земле и во время подъёма не атакуем.
         if (onlyCrits.isEnabled() && !canCriticalHit(client)) {
             return;
         }
@@ -168,15 +171,46 @@ public class KillAura extends Module {
         boolean isMob = entity instanceof MobEntity;
         boolean isPlayer = entity instanceof PlayerEntity;
 
+        if (!isMob && !isPlayer) {
+            return false;
+        }
+
+        String mode = trainingTarget.getValue();
+
+        boolean selected;
+
+        switch (mode) {
+            case "FakePlayer":
+                selected = isPlayer;
+                break;
+
+            case "Mobs":
+                selected = isMob;
+                break;
+
+            case "Both":
+                selected = isMob || isPlayer;
+                break;
+
+            case "Player":
+                selected = isPlayer;
+                break;
+
+            default:
+                selected = false;
+                break;
+        }
+
+        if (!selected) {
+            return false;
+        }
+
+        // Дополнительные переключатели категорий.
         if (isMob && !mobs.isEnabled()) {
             return false;
         }
 
         if (isPlayer && !players.isEnabled()) {
-            return false;
-        }
-
-        if (!isMob && !isPlayer) {
             return false;
         }
 
